@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FortGPT — Bring Your Own Key AI Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2310a37f'/><path d='M8 10h3v3h3v-3h4v3h3v-3h3v6l-2 2v6H10v-6l-2-2v-6zm5 8v4h6v-4h-6z' fill='%23ffffff'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.3); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.5); }
+
+    .prose-chat p { margin: 0.55rem 0; line-height: 1.65; }
+    .prose-chat p:first-child { margin-top: 0; }
+    .prose-chat p:last-child { margin-bottom: 0; }
+    .prose-chat h1, .prose-chat h2, .prose-chat h3, .prose-chat h4 {
+      font-weight: 600; margin: 1rem 0 0.45rem; line-height: 1.35;
+    }
+    .prose-chat h1 { font-size: 1.35rem; }
+    .prose-chat h2 { font-size: 1.15rem; }
+    .prose-chat h3 { font-size: 1.02rem; }
+    .prose-chat ul, .prose-chat ol { margin: 0.5rem 0; padding-left: 1.35rem; }
+    .prose-chat ul { list-style-type: disc; }
+    .prose-chat ol { list-style-type: decimal; }
+    .prose-chat li { margin: 0.25rem 0; line-height: 1.6; }
+    .prose-chat blockquote {
+      border-left: 3px solid #10a37f;
+      padding-left: 0.85rem;
+      margin: 0.65rem 0;
+      opacity: 0.88;
+    }
+    .prose-chat a { color: #10a37f; text-decoration: underline; text-underline-offset: 2px; }
+    .prose-chat code.inline-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      padding: 0.15rem 0.38rem;
+      border-radius: 0.35rem;
+      background: rgba(128, 128, 128, 0.18);
+    }
+    .prose-chat table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.75rem 0;
+      font-size: 0.9rem;
+    }
+    .prose-chat th, .prose-chat td {
+      border: 1px solid rgba(156, 163, 175, 0.25);
+      padding: 0.45rem 0.65rem;
+      text-align: left;
+    }
+    .prose-chat th { background: rgba(128, 128, 128, 0.12); font-weight: 600; }
+
+    .typing-cursor::after {
+      content: '▋';
+      display: inline-block;
+      margin-left: 2px;
+      animation: blink 1s steps(2, start) infinite;
+      color: #10a37f;
+    }
+    @keyframes blink { to { visibility: hidden; } }
+
+    .gradient-loader {
+      background: linear-gradient(120deg, #064e3b, #10b981, #0ea5e9, #6366f1, #064e3b);
+      background-size: 300% 300%;
+      animation: gradientShift 2.6s ease infinite;
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+  </style>
+</head>
+<body class="bg-white text-zinc-900 dark:bg-[#212121] dark:text-[#ececec] overflow-hidden">
+  <div id="app" class="flex h-screen w-screen overflow-hidden relative">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden transition-opacity"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-zinc-50 dark:bg-[#171717] border-r border-zinc-200 dark:border-white/10 flex flex-col transition-all duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+      <!-- Sidebar Brand -->
+      <div class="px-3.5 pt-3.5 pb-1 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-7 h-7 shrink-0" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#10a37f" fill-opacity="0.16"/><path d="M8 9.5h3.2v2.8h3.2V9.5h3.2v2.8h3.2V9.5H24v5.8l-1.8 1.8v5.4H9.8v-5.4L8 15.3V9.5Z" stroke="#10a37f" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 22.5v-3.8a2.5 2.5 0 0 1 5 0v3.8" stroke="#10a37f" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span class="font-semibold text-base tracking-tight">FortGPT</span>
+        </div>
+        <button id="close-sidebar-btn" class="p-2 rounded-xl hover:bg-zinc-200 dark:hover:bg-white/10 text-zinc-600 dark:text-zinc-300 transition lg:hidden" title="Close sidebar">
+          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <!-- Sidebar Top -->
+      <div class="p-3 flex items-center gap-2 border-b border-zinc-200/70 dark:border-white/10">
+        <button id="new-chat-btn" class="flex-1 flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white/10 dark:hover:bg-white/15 hover:bg-zinc-800 transition text-sm font-medium">
+          <i data-lucide="square-pen" class="w-4 h-4"></i>
+          <span>New chat</span>
+        </button>
+      </div>
+
+      <!-- Search Chats -->
+      <div class="px-3 pt-3 pb-2">
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"></i>
+          <input id="chat-search-input" type="text" placeholder="Search chats..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-zinc-200/60 dark:bg-white/5 border border-transparent focus:border-emerald-500/60 focus:outline-none text-zinc-800 dark:text-zinc-200 placeholder-zinc-400" />
+        </div>
+      </div>
+
+      <!-- Chat History List -->
+      <div id="chat-list" class="flex-1 overflow-y-auto px-2 py-1 space-y-0.5"></div>
+
+      <!-- Sidebar Footer -->
+      <div class="p-3 border-t border-zinc-200 dark:border-white/10 space-y-1.5">
+        <button id="open-settings-sidebar-btn" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-zinc-200/70 dark:hover:bg-white/10 transition text-sm">
+          <span class="flex items-center gap-2.5 font-medium">
+            <i data-lucide="key-round" class="w-4 h-4 text-emerald-500"></i>
+            <span>API Key &amp; Settings</span>
+          </span>
+          <span id="sidebar-key-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        </button>
+        <div class="flex items-center justify-between px-3 py-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span>Keys stay in your browser</span>
+          <button id="export-chat-btn" class="hover:text-zinc-800 dark:hover:text-zinc-200 transition underline underline-offset-2">Export JSON</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 h-full bg-white dark:bg-[#212121]">
+      <!-- Top Header -->
+      <header class="h-14 px-3 sm:px-5 border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="toggle-sidebar-btn" class="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-600 dark:text-zinc-300 transition" title="Toggle sidebar">
+            <i data-lucide="panel-left" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Workspace Mode Tabs -->
+          <div class="inline-flex items-center p-1 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 shrink-0">
+            <button id="tab-chat-btn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition bg-white dark:bg-[#2a2a2a] text-zinc-900 dark:text-white shadow-sm">
+              <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+              <span>Chat</span>
+            </button>
+            <button id="tab-images-btn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
+              <i data-lucide="image" class="w-3.5 h-3.5"></i>
+              <span>Images</span>
+            </button>
+          </div>
+
+          <!-- Provider & Model Quick Pill -->
+          <button id="header-model-btn" class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-white/10 transition text-sm font-semibold truncate">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <span id="header-model-label" class="truncate">OpenAI · gpt-4o-mini</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-zinc-400 shrink-0"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="api-status-pill" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition">
+            <span id="api-status-dot" class="w-2 h-2 rounded-full"></span>
+            <span id="api-status-text" class="hidden sm:inline">Set API Key</span>
+            <span class="sm:hidden">Key</span>
+          </button>
+
+          <button id="theme-toggle-btn" class="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-600 dark:text-zinc-300 transition" title="Toggle light/dark theme">
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages Container -->
+      <div id="messages-scroll" class="flex-1 overflow-y-auto">
+        <!-- Empty / Welcome Screen -->
+        <div id="empty-state" class="max-w-3xl mx-auto px-4 pt-12 sm:pt-20 pb-8 flex flex-col items-center text-center">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
+            <svg class="w-9 h-9" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#10a37f" fill-opacity="0.16"/><path d="M8 9.5h3.2v2.8h3.2V9.5h3.2v2.8h3.2V9.5H24v5.8l-1.8 1.8v5.4H9.8v-5.4L8 15.3V9.5Z" stroke="#10a37f" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 22.5v-3.8a2.5 2.5 0 0 1 5 0v3.8" stroke="#10a37f" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </div>
+          <h1 id="welcome-heading" class="text-2xl sm:text-3xl font-semibold tracking-tight mb-2">What can I help with?</h1>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400 max-w-md mb-6">
+            Connect your OpenAI, Google Gemini, Anthropic Claude, or OpenRouter API key—or toggle Demo Mode in Settings to try the interface right away.
+          </p>
+
+          <div id="no-key-banner" class="w-full max-w-xl mb-7 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left">
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="key-round" class="w-4 h-4 text-amber-500 mt-0.5 shrink-0"></i>
+              <div class="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                <span class="font-semibold">No API key configured yet.</span> Add your key to chat with live AI models, or enable Demo Mode.
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="banner-demo-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-200 hover:bg-zinc-300 dark:bg-white/10 dark:hover:bg-white/20 transition">Try Demo</button>
+              <button id="banner-key-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition">Add Key</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-2xl text-left">
+            <button class="starter-card p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-50 dark:hover:bg-white/5 transition group" data-prompt="Explain how large language models work in simple terms, with a short analogy.">
+              <div class="text-sm font-medium mb-0.5 group-hover:text-emerald-500 transition">Explain a concept</div>
+              <div class="text-xs text-zinc-500 dark:text-zinc-400">How LLMs work in simple terms</div>
+            </button>
+            <button class="starter-card p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-50 dark:hover:bg-white/5 transition group" data-prompt="Write a clean Python function that parses a CSV file and summarizes numeric columns.">
+              <div class="text-sm font-medium mb-0.5 group-hover:text-emerald-500 transition">Write Python code</div>
+              <div class="text-xs text-zinc-500 dark:text-zinc-400">Parse &amp; summarize a CSV file</div>
+            </button>
+            <button class="starter-card p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-50 dark:hover:bg-white/5 transition group" data-prompt="Help me draft a concise, polite follow-up email after a product demo.">
+              <div class="text-sm font-medium mb-0.5 group-hover:text-emerald-500 transition">Draft an email</div>
+              <div class="text-xs text-zinc-500 dark:text-zinc-400">Concise follow-up after a demo</div>
+            </button>
+            <button class="starter-card p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-50 dark:hover:bg-white/5 transition group" data-prompt="Give me a 3-day itinerary for exploring Kyoto with food and temple recommendations.">
+              <div class="text-sm font-medium mb-0.5 group-hover:text-emerald-500 transition">Plan a trip</div>
+              <div class="text-xs text-zinc-500 dark:text-zinc-400">3-day Kyoto itinerary &amp; food</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Message Thread -->
+        <div id="message-list" class="max-w-3xl mx-auto px-4 py-6 space-y-6 hidden"></div>
+      </div>
+
+      <!-- Images Studio View -->
+      <div id="images-view" class="hidden flex-1 overflow-y-auto">
+        <div class="max-w-4xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-semibold tracking-tight flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-5 h-5 text-emerald-500"></i>
+                <span>Image Studio</span>
+              </h1>
+              <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Generate and edit images using Cloudflare Workers AI's lightest image model.
+              </p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 self-start sm:self-auto">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span>Workers AI · @cf/lykon/dreamshaper-8-lcm</span>
+            </span>
+          </div>
+
+          <!-- Image Prompt Box -->
+          <div class="rounded-2xl bg-zinc-100 dark:bg-[#2a2a2a] border border-zinc-200 dark:border-white/10 p-4 space-y-3">
+            <div id="img-ref-strip" class="hidden flex items-center gap-3 p-2.5 rounded-xl bg-white dark:bg-[#1c1c1c] border border-zinc-200 dark:border-white/10">
+              <img id="img-ref-preview" src="" alt="Reference" class="w-12 h-12 rounded-lg object-cover border border-zinc-200 dark:border-white/10" />
+              <div class="flex-1 min-w-0">
+                <div id="img-ref-name" class="text-xs font-medium truncate">Reference image</div>
+                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Will be edited using your prompt</div>
+              </div>
+              <button id="img-ref-clear-btn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-rose-500 transition" title="Remove reference image">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <textarea id="img-prompt-input" rows="2" placeholder="Describe the image you want to create or how to edit your reference image..." class="w-full bg-transparent text-sm sm:text-[15px] resize-none focus:outline-none placeholder-zinc-400"></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200/70 dark:border-white/10">
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="img-ref-input" type="file" accept="image/*" class="hidden" />
+                <button id="img-ref-upload-btn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#1c1c1c] border border-zinc-200 dark:border-white/10 hover:bg-zinc-50 dark:hover:bg-white/5 text-xs font-medium transition">
+                  <i data-lucide="image-plus" class="w-3.5 h-3.5 text-emerald-500"></i>
+                  <span>Reference Image</span>
+                </button>
+
+                <select id="img-aspect-select" class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#1c1c1c] border border-zinc-200 dark:border-white/10 text-xs font-medium focus:outline-none focus:border-emerald-500">
+                  <option value="1:1">1:1 Square</option>
+                  <option value="16:9">16:9 Landscape</option>
+                  <option value="9:16">9:16 Portrait</option>
+                  <option value="4:3">4:3 Standard</option>
+                  <option value="3:4">3:4 Tall</option>
+                </select>
+
+                <input id="img-worker-url-input" type="url" placeholder="Optional Worker URL (https://...workers.dev)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#1c1c1c] border border-zinc-200 dark:border-white/10 text-xs font-mono w-56 sm:w-64 focus:outline-none focus:border-emerald-500 placeholder-zinc-400" />
+              </div>
+
+              <button id="img-generate-btn" type="button" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition">
+                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                <span id="img-generate-label">Generate Image</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Image Error Box -->
+          <div id="img-error-box" class="hidden p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs"></div>
+
+          <!-- Generated Gallery -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Generated Images</h2>
+              <button id="img-clear-gallery-btn" type="button" class="hidden text-xs text-zinc-400 hover:text-rose-500 transition">Clear gallery</button>
+            </div>
+            <div id="image-gallery-empty" class="py-12 text-center rounded-2xl border border-dashed border-zinc-300 dark:border-white/10 text-xs text-zinc-500 dark:text-zinc-400">
+              No images generated yet. Enter a prompt above to create one with Cloudflare Workers AI.
+            </div>
+            <div id="image-gallery" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Composer Area -->
+      <div id="chat-composer-area" class="px-3 sm:px-6 pb-4 pt-2 shrink-0">
+        <div class="max-w-3xl mx-auto">
+          <div id="composer-box" class="relative rounded-3xl bg-zinc-100 dark:bg-[#2f2f2f] border border-zinc-200 dark:border-white/10 focus-within:border-emerald-500/60 shadow-sm transition">
+            <div id="attachment-strip" class="hidden px-4 pt-3 pb-1 flex flex-wrap gap-2"></div>
+            <input id="file-upload-input" type="file" multiple class="hidden" accept="image/*,.pdf,.txt,.md,.csv,.json,.html,.htm,.css,.js,.ts,.jsx,.tsx,.py,.xml,.yaml,.yml,.log,.sql,.sh" />
+            <textarea id="prompt-input" rows="1" placeholder="Message FortGPT..." class="w-full bg-transparent px-4 pt-3.5 pb-12 text-sm sm:text-[15px] resize-none focus:outline-none max-h-48 overflow-y-auto placeholder-zinc-400"></textarea>
+
+            <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <button id="attach-file-btn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-white/10 transition" title="Upload files or images">
+                  <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">Upload</span>
+                </button>
+                <button id="composer-settings-btn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-white/10 transition" title="System prompt &amp; parameters">
+                  <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">Parameters</span>
+                </button>
+                <span id="demo-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-500">Demo Mode</span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="stop-btn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-800 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 transition">
+                  <i data-lucide="square" class="w-3 h-3 fill-current"></i>
+                  <span>Stop</span>
+                </button>
+                <button id="send-btn" class="w-8 h-8 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition" title="Send message (Enter)">
+                  <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="text-[11px] text-center text-zinc-400 dark:text-zinc-500 mt-2">
+            Requests go directly from your browser to your chosen AI provider. Press <kbd class="px-1 py-0.5 rounded bg-zinc-200/70 dark:bg-white/10 font-mono text-[10px]">Enter</kbd> to send, <kbd class="px-1 py-0.5 rounded bg-zinc-200/70 dark:bg-white/10 font-mono text-[10px]">Shift+Enter</kbd> for new line.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Settings / API Key Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-[#242424] border border-zinc-200 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="key-round" class="w-5 h-5 text-emerald-500"></i>
+          <h2 class="text-base font-semibold">API Key &amp; Model Settings</h2>
+        </div>
+        <button id="close-settings-btn" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-500 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-sm">
+        <!-- Provider Select -->
+        <div>
+          <label class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">AI Provider</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="provider-tabs">
+            <button type="button" data-provider="openai" class="provider-tab px-3 py-2 rounded-xl border text-xs font-medium transition">OpenAI</button>
+            <button type="button" data-provider="gemini" class="provider-tab px-3 py-2 rounded-xl border text-xs font-medium transition">Gemini</button>
+            <button type="button" data-provider="anthropic" class="provider-tab px-3 py-2 rounded-xl border text-xs font-medium transition">Claude</button>
+            <button type="button" data-provider="custom" class="provider-tab px-3 py-2 rounded-xl border text-xs font-medium transition">Custom</button>
+          </div>
+        </div>
+
+        <!-- API Key Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="api-key-input" class="text-xs font-medium text-zinc-500 dark:text-zinc-400">API Key</label>
+            <button type="button" id="clear-key-btn" class="text-xs text-rose-500 hover:underline">Clear saved key</button>
+          </div>
+          <div class="relative flex items-center">
+            <input id="api-key-input" type="password" placeholder="sk-..." autocomplete="off" class="w-full pr-20 pl-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 focus:border-emerald-500 focus:outline-none font-mono text-xs" />
+            <button type="button" id="toggle-key-vis-btn" class="absolute right-2.5 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200" title="Show/hide API key">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p id="provider-hint" class="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"></p>
+        </div>
+
+        <!-- Custom Base URL (only for custom provider) -->
+        <div id="custom-url-group" class="hidden">
+          <label for="custom-url-input" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">OpenAI-Compatible Endpoint (HTTPS)</label>
+          <input id="custom-url-input" type="url" placeholder="https://openrouter.ai/api/v1/chat/completions" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 focus:border-emerald-500 focus:outline-none font-mono text-xs" />
+        </div>
+
+        <!-- Model Selection -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="model-select" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Model Preset</label>
+            <select id="model-select" class="w-full px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 focus:border-emerald-500 focus:outline-none text-xs"></select>
+          </div>
+          <div>
+            <label for="custom-model-input" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">Or Custom Model ID</label>
+            <input id="custom-model-input" type="text" placeholder="e.g. gpt-4o" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 focus:border-emerald-500 focus:outline-none font-mono text-xs" />
+          </div>
+        </div>
+
+        <!-- Temperature -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="temperature-range" class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Temperature</label>
+            <span id="temperature-value" class="text-xs font-mono font-medium">0.7</span>
+          </div>
+          <input id="temperature-range" type="range" min="0" max="2" step="0.1" value="0.7" class="w-full accent-emerald-500" />
+        </div>
+
+        <!-- System Prompt -->
+        <div>
+          <label for="system-prompt-input" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">System Prompt</label>
+          <textarea id="system-prompt-input" rows="3" placeholder="You are a helpful, concise assistant." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 focus:border-emerald-500 focus:outline-none text-xs resize-none"></textarea>
+        </div>
+
+        <!-- Demo Mode Toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10">
+          <div>
+            <div class="text-xs font-semibold">Demo Mode (No API key needed)</div>
+            <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Simulates streaming AI replies locally to test the UI</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="demo-mode-toggle" type="checkbox" class="sr-only peer" />
+            <div class="w-9 h-5 bg-zinc-300 dark:bg-zinc-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+
+        <!-- Test Result Banner -->
+        <div id="test-result-box" class="hidden p-3 rounded-xl text-xs"></div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-zinc-200 dark:border-white/10 flex items-center justify-between gap-2 bg-zinc-50 dark:bg-[#1c1c1c]">
+        <button type="button" id="test-connection-btn" class="px-3.5 py-2 rounded-xl border border-zinc-300 dark:border-white/15 hover:bg-zinc-200/60 dark:hover:bg-white/10 text-xs font-medium transition">
+          Test Connection
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="cancel-settings-btn" class="px-3.5 py-2 rounded-xl text-xs font-medium hover:bg-zinc-200/60 dark:hover:bg-white/10 transition">Cancel</button>
+          <button type="button" id="save-settings-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Chat Modal -->
+  <div id="rename-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#242424] border border-zinc-200 dark:border-white/10 shadow-2xl p-5 space-y-4">
+      <h3 class="text-sm font-semibold">Rename Chat</h3>
+      <input id="rename-input" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 focus:border-emerald-500 focus:outline-none text-sm" />
+      <div class="flex justify-end gap-2">
+        <button id="cancel-rename-btn" class="px-3.5 py-1.5 rounded-xl text-xs font-medium hover:bg-zinc-100 dark:hover:bg-white/10">Cancel</button>
+        <button id="confirm-rename-btn" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HTML Live Preview Modal -->
+  <div id="preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-6">
+    <div class="w-full max-w-5xl h-[85vh] rounded-2xl bg-white dark:bg-[#242424] border border-zinc-200 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col">
+      <div class="px-4 py-3 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2 text-sm font-semibold">
+          <i data-lucide="eye" class="w-4 h-4 text-emerald-500"></i>
+          <span>HTML Live Preview</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="preview-download-btn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download .html</span>
+          </button>
+          <button id="close-preview-btn" type="button" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-500 transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <iframe id="preview-iframe" sandbox="allow-scripts" class="w-full flex-1 bg-white border-0"></iframe>
+    </div>
+  </div>
+
+  <!-- First Visit Name Modal -->
+  <div id="name-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#242424] border border-zinc-200 dark:border-white/10 shadow-2xl p-6 space-y-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+          <i data-lucide="user" class="w-4 h-4 text-emerald-500"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold">Welcome to FortGPT</h3>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">What is your first name?</p>
+        </div>
+      </div>
+      <input id="first-name-input" type="text" placeholder="Enter your first name..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-[#171717] border border-zinc-200 dark:border-white/10 focus:border-emerald-500 focus:outline-none text-sm" />
+      <button id="save-name-btn" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+        Continue
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PROVIDERS = {
+        openai: {
+          label: 'OpenAI',
+          placeholder: 'sk-...',
+          hint: 'Uses https://api.openai.com/v1/chat/completions directly from your browser.',
+          models: ['gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6-luna', 'gpt-5-mini', 'gpt-5'],
+        },
+        gemini: {
+          label: 'Gemini',
+          placeholder: 'AIza...',
+          hint: 'Uses Google Generative Language API (generativelanguage.googleapis.com) with streaming.',
+          models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon'],
+        },
+        anthropic: {
+          label: 'Claude',
+          placeholder: 'sk-ant-...',
+          hint: 'Uses Anthropic Messages API with direct-browser-access header.',
+          models: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-4-20250514'],
+        },
+        custom: {
+          label: 'Custom',
+          placeholder: 'sk-or-... or bearer token',
+          hint: 'Any CORS-enabled OpenAI-compatible HTTPS endpoint (e.g. OpenRouter, Groq, Together).',
+          models: ['google/gemini-3.8-flash', 'openai/gpt-6.1-terra', 'anthropic/claude-sonnet-5-5'],
+        },
+      };
+
+      const STORAGE_KEY = 'novachat_state_v1';
+
+      const DEFAULT_GEMINI_KEY = 'AQ.Ab8RN6Ll6BSUCkehAD8UyB08TwrSttjYTDS3lASAWel_whnDng';
+
+      const defaultSettings = {
+        provider: 'gemini',
+        keys: { openai: '', gemini: DEFAULT_GEMINI_KEY, anthropic: '', custom: '' },
+        models: {
+          openai: 'gpt-6.1-terra',
+          gemini: 'gemini-3.5-flash-lite',
+          anthropic: 'claude-sonnet-5-5',
+          custom: 'google/gemini-3.8-flash',
+        },
+        customUrl: 'https://openrouter.ai/api/v1/chat/completions',
+        temperature: 0.7,
+        systemPrompt: 'You are a helpful, clear, and concise AI assistant.',
+        demoMode: false,
+        theme: 'dark',
+        userName: '',
+      };
+
+      let state = {
+        chats: [],
+        activeChatId: null,
+        settings: JSON.parse(JSON.stringify(defaultSettings)),
+        searchQuery: '',
+        isGenerating: false,
+        abortController: null,
+        renamingChatId: null,
+        modalProvider: 'openai',
+        pendingAttachments: [],
+        previewHtmlCode: '',
+        activeTab: 'chat',
+        generatedImages: [],
+        imgRefAttachment: null,
+        isGeneratingImage: false,
+      };
+
+      // Storage helpers wrapped in try/catch
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.chats)) state.chats = parsed.chats;
+          if (parsed.activeChatId) state.activeChatId = parsed.activeChatId;
+          if (parsed.settings) {
+            state.settings = {
+              ...defaultSettings,
+              ...parsed.settings,
+              keys: { ...defaultSettings.keys, ...(parsed.settings.keys || {}) },
+              models: { ...defaultSettings.models, ...(parsed.settings.models || {}) },
+            };
+            if (['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.8-flash'].includes(state.settings.models.gemini)) {
+              state.settings.models.gemini = 'gemini-3.5-flash-lite';
+            }
+            if (!state.settings.keys.gemini) {
+              state.settings.keys.gemini = DEFAULT_GEMINI_KEY;
+            }
+          }
+        } catch (e) {
+          // Storage blocked or unavailable; continue in memory
+        }
+      }
+
+      function saveState() {
+        const payload = {
+          chats: state.chats,
+          activeChatId: state.activeChatId,
+          settings: state.settings,
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (e) {
+          try {
+            const slimChats = state.chats.map((c) => ({
+              ...c,
+              messages: c.messages.map((m) => ({
+                role: m.role,
+                content: m.content,
+                meta: m.meta,
+                error: m.error,
+              })),
+            }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...payload, chats: slimChats }));
+          } catch (_) {}
+        }
+      }
+
+      // DOM refs
+      const el = {
+        sidebar: document.getElementById('sidebar'),
+        sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+        toggleSidebarBtn: document.getElementById('toggle-sidebar-btn'),
+        closeSidebarBtn: document.getElementById('close-sidebar-btn'),
+        newChatBtn: document.getElementById('new-chat-btn'),
+        chatSearchInput: document.getElementById('chat-search-input'),
+        chatList: document.getElementById('chat-list'),
+        openSettingsSidebarBtn: document.getElementById('open-settings-sidebar-btn'),
+        sidebarKeyDot: document.getElementById('sidebar-key-dot'),
+        exportChatBtn: document.getElementById('export-chat-btn'),
+        tabChatBtn: document.getElementById('tab-chat-btn'),
+        tabImagesBtn: document.getElementById('tab-images-btn'),
+        imagesView: document.getElementById('images-view'),
+        chatComposerArea: document.getElementById('chat-composer-area'),
+        imgRefStrip: document.getElementById('img-ref-strip'),
+        imgRefPreview: document.getElementById('img-ref-preview'),
+        imgRefName: document.getElementById('img-ref-name'),
+        imgRefClearBtn: document.getElementById('img-ref-clear-btn'),
+        imgPromptInput: document.getElementById('img-prompt-input'),
+        imgRefInput: document.getElementById('img-ref-input'),
+        imgRefUploadBtn: document.getElementById('img-ref-upload-btn'),
+        imgAspectSelect: document.getElementById('img-aspect-select'),
+        imgWorkerUrlInput: document.getElementById('img-worker-url-input'),
+        imgGenerateBtn: document.getElementById('img-generate-btn'),
+        imgGenerateLabel: document.getElementById('img-generate-label'),
+        imgErrorBox: document.getElementById('img-error-box'),
+        imageGallery: document.getElementById('image-gallery'),
+        imageGalleryEmpty: document.getElementById('image-gallery-empty'),
+        imgClearGalleryBtn: document.getElementById('img-clear-gallery-btn'),
+        headerModelBtn: document.getElementById('header-model-btn'),
+        headerModelLabel: document.getElementById('header-model-label'),
+        apiStatusPill: document.getElementById('api-status-pill'),
+        apiStatusDot: document.getElementById('api-status-dot'),
+        apiStatusText: document.getElementById('api-status-text'),
+        themeToggleBtn: document.getElementById('theme-toggle-btn'),
+        messagesScroll: document.getElementById('messages-scroll'),
+        emptyState: document.getElementById('empty-state'),
+        noKeyBanner: document.getElementById('no-key-banner'),
+        bannerDemoBtn: document.getElementById('banner-demo-btn'),
+        bannerKeyBtn: document.getElementById('banner-key-btn'),
+        messageList: document.getElementById('message-list'),
+        composerBox: document.getElementById('composer-box'),
+        attachmentStrip: document.getElementById('attachment-strip'),
+        fileUploadInput: document.getElementById('file-upload-input'),
+        attachFileBtn: document.getElementById('attach-file-btn'),
+        previewModal: document.getElementById('preview-modal'),
+        previewIframe: document.getElementById('preview-iframe'),
+        previewDownloadBtn: document.getElementById('preview-download-btn'),
+        closePreviewBtn: document.getElementById('close-preview-btn'),
+        promptInput: document.getElementById('prompt-input'),
+        sendBtn: document.getElementById('send-btn'),
+        stopBtn: document.getElementById('stop-btn'),
+        composerSettingsBtn: document.getElementById('composer-settings-btn'),
+        demoBadge: document.getElementById('demo-badge'),
+        settingsModal: document.getElementById('settings-modal'),
+        closeSettingsBtn: document.getElementById('close-settings-btn'),
+        cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
+        saveSettingsBtn: document.getElementById('save-settings-btn'),
+        testConnectionBtn: document.getElementById('test-connection-btn'),
+        testResultBox: document.getElementById('test-result-box'),
+        providerTabs: document.getElementById('provider-tabs'),
+        apiKeyInput: document.getElementById('api-key-input'),
+        toggleKeyVisBtn: document.getElementById('toggle-key-vis-btn'),
+        clearKeyBtn: document.getElementById('clear-key-btn'),
+        providerHint: document.getElementById('provider-hint'),
+        customUrlGroup: document.getElementById('custom-url-group'),
+        customUrlInput: document.getElementById('custom-url-input'),
+        modelSelect: document.getElementById('model-select'),
+        customModelInput: document.getElementById('custom-model-input'),
+        temperatureRange: document.getElementById('temperature-range'),
+        temperatureValue: document.getElementById('temperature-value'),
+        systemPromptInput: document.getElementById('system-prompt-input'),
+        demoModeToggle: document.getElementById('demo-mode-toggle'),
+        renameModal: document.getElementById('rename-modal'),
+        renameInput: document.getElementById('rename-input'),
+        cancelRenameBtn: document.getElementById('cancel-rename-btn'),
+        confirmRenameBtn: document.getElementById('confirm-rename-btn'),
+        welcomeHeading: document.getElementById('welcome-heading'),
+        nameModal: document.getElementById('name-modal'),
+        firstNameInput: document.getElementById('first-name-input'),
+        saveNameBtn: document.getElementById('save-name-btn'),
+        toastContainer: document.getElementById('toast-container'),
+      };
+
+      // Utilities
+      function uid() {
+        return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors =
+          type === 'error'
+            ? 'bg-rose-600 text-white'
+            : type === 'success'
+            ? 'bg-emerald-600 text-white'
+            : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900';
+        toast.className = `pointer-events-auto px-3.5 py-2 rounded-xl shadow-lg text-xs font-medium transition-all ${colors}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 220);
+        }, 2400);
+      }
+
+      function copyToClipboard(text, label = 'Copied to clipboard') {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(label, 'success'),
+            () => fallbackCopy(text, label)
+          );
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(label, 'success');
+        } catch (e) {
+          showToast('Copy failed', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Lightweight Markdown renderer with code block copy buttons
+      function renderMarkdown(raw) {
+        if (!raw) return '';
+        const codeBlocks = [];
+        let text = String(raw).replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+          const idx = codeBlocks.length;
+          codeBlocks.push({ lang: lang || 'code', code: code.replace(/\n$/, '') });
+          return `@@CODEBLOCK_${idx}@@`;
+        });
+
+        text = escapeHtml(text);
+
+        // Inline code
+        text = text.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+        // Bold & italic
+        text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        text = text.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+        // Links (https/http only)
+        text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+        const lines = text.split('\n');
+        const out = [];
+        let inUl = false;
+        let inOl = false;
+
+        function closeLists() {
+          if (inUl) { out.push('</ul>'); inUl = false; }
+          if (inOl) { out.push('</ol>'); inOl = false; }
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          if (/^@@CODEBLOCK_\d+@@$/.test(trimmed)) {
+            closeLists();
+            out.push(trimmed);
+            continue;
+          }
+
+          if (trimmed === '') {
+            closeLists();
+            continue;
+          }
+
+          const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+          if (hMatch) {
+            closeLists();
+            const level = hMatch[1].length;
+            out.push(`<h${level}>${hMatch[2]}</h${level}>`);
+            continue;
+          }
+
+          if (trimmed.startsWith('&gt; ')) {
+            closeLists();
+            out.push(`<blockquote>${trimmed.slice(5)}</blockquote>`);
+            continue;
+          }
+
+          const ulMatch = trimmed.match(/^[-*]\s+(.+)$/);
+          if (ulMatch) {
+            if (inOl) { out.push('</ol>'); inOl = false; }
+            if (!inUl) { out.push('<ul>'); inUl = true; }
+            out.push(`<li>${ulMatch[1]}</li>`);
+            continue;
+          }
+
+          const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+          if (olMatch) {
+            if (inUl) { out.push('</ul>'); inUl = false; }
+            if (!inOl) { out.push('<ol>'); inOl = true; }
+            out.push(`<li>${olMatch[1]}</li>`);
+            continue;
+          }
+
+          closeLists();
+          out.push(`<p>${trimmed}</p>`);
+        }
+        closeLists();
+
+        let html = out.join('\n');
+        html = html.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => {
+          const blk = codeBlocks[Number(idx)];
+          const safeCode = escapeHtml(blk.code);
+          const encoded = encodeURIComponent(blk.code);
+          const langLower = (blk.lang || 'txt').toLowerCase();
+          const isHtml = langLower === 'html' || langLower === 'htm' || /^\s*<!doctype\s+html|^\s*<html/i.test(blk.code);
+          const previewBtn = isHtml
+            ? `<button type="button" class="preview-code-btn flex items-center gap-1 hover:text-emerald-400 transition" data-code="${encoded}"><span>Preview</span></button>`
+            : '';
+          return `
+            <div class="my-3 rounded-xl overflow-hidden border border-zinc-200 dark:border-white/10 bg-zinc-900 text-zinc-100">
+              <div class="flex items-center justify-between px-3.5 py-1.5 bg-zinc-800/90 text-[11px] text-zinc-300 border-b border-white/10">
+                <span class="font-mono lowercase">${escapeHtml(blk.lang)}</span>
+                <div class="flex items-center gap-3">
+                  ${previewBtn}
+                  <button type="button" class="download-code-btn flex items-center gap-1 hover:text-emerald-400 transition" data-lang="${escapeHtml(langLower)}" data-code="${encoded}">
+                    <span>Download</span>
+                  </button>
+                  <button type="button" class="copy-code-btn flex items-center gap-1 hover:text-white transition" data-code="${encoded}">
+                    <span>Copy</span>
+                  </button>
+                </div>
+              </div>
+              <pre class="p-3.5 overflow-x-auto text-xs leading-relaxed font-mono"><code>${safeCode}</code></pre>
+            </div>
+          `;
+        });
+        return html;
+      }
+
+      // Theme
+      function applyTheme() {
+        const isDark = state.settings.theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+      }
+
+      // Active chat helpers
+      function getActiveChat() {
+        return state.chats.find((c) => c.id === state.activeChatId) || null;
+      }
+
+      function createNewChat() {
+        const chat = {
+          id: uid(),
+          title: 'New chat',
+          messages: [],
+          updatedAt: Date.now(),
+        };
+        state.chats.unshift(chat);
+        state.activeChatId = chat.id;
+        state.activeTab = 'chat';
+        saveState();
+        renderAll();
+        closeMobileSidebar();
+        el.promptInput.focus();
+        return chat;
+      }
+
+      function deleteChat(id) {
+        state.chats = state.chats.filter((c) => c.id !== id);
+        if (state.activeChatId === id) {
+          state.activeChatId = state.chats[0] ? state.chats[0].id : null;
+        }
+        saveState();
+        renderAll();
+        showToast('Chat deleted');
+      }
+
+      function openRenameModal(id) {
+        const chat = state.chats.find((c) => c.id === id);
+        if (!chat) return;
+        state.renamingChatId = id;
+        el.renameInput.value = chat.title;
+        el.renameModal.classList.remove('hidden');
+        el.renameModal.classList.add('flex');
+        el.renameInput.focus();
+        el.renameInput.select();
+      }
+
+      function closeRenameModal() {
+        state.renamingChatId = null;
+        el.renameModal.classList.add('hidden');
+        el.renameModal.classList.remove('flex');
+      }
+
+      // Sidebar toggle
+      function openMobileSidebar() {
+        el.sidebar.classList.remove('-translate-x-full');
+        el.sidebarBackdrop.classList.remove('hidden');
+      }
+
+      function closeMobileSidebar() {
+        el.sidebar.classList.add('-translate-x-full');
+        el.sidebarBackdrop.classList.add('hidden');
+      }
+
+      function toggleSidebar() {
+        if (window.innerWidth < 1024) {
+          const isClosed = el.sidebar.classList.contains('-translate-x-full');
+          if (isClosed) openMobileSidebar();
+          else closeMobileSidebar();
+        } else {
+          el.sidebar.classList.toggle('lg:hidden');
+        }
+      }
+
+      // Render functions
+      function renderHeader() {
+        if (el.welcomeHeading) {
+          el.welcomeHeading.textContent = state.settings.userName
+            ? `What can I help with, ${state.settings.userName}?`
+            : 'What can I help with?';
+        }
+        const p = state.settings.provider;
+        const model = state.settings.models[p] || PROVIDERS[p].models[0];
+        const hasKey = Boolean((state.settings.keys[p] || '').trim());
+        el.headerModelLabel.textContent = `${PROVIDERS[p].label} · ${model}`;
+
+        if (state.settings.demoMode) {
+          el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          el.apiStatusText.textContent = 'Demo Mode';
+          el.apiStatusPill.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 transition';
+          el.sidebarKeyDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          el.demoBadge.classList.remove('hidden');
+          el.noKeyBanner.classList.add('hidden');
+        } else if (hasKey) {
+          el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          el.apiStatusText.textContent = 'API Key Set';
+          el.apiStatusPill.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 transition';
+          el.sidebarKeyDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          el.demoBadge.classList.add('hidden');
+          el.noKeyBanner.classList.add('hidden');
+        } else {
+          el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          el.apiStatusText.textContent = 'Set API Key';
+          el.apiStatusPill.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 transition';
+          el.sidebarKeyDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          el.demoBadge.classList.add('hidden');
+          el.noKeyBanner.classList.remove('hidden');
+        }
+      }
+
+      function renderChatList() {
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = state.chats.filter((c) => c.title.toLowerCase().includes(q));
+        el.chatList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'px-3 py-6 text-center text-xs text-zinc-400';
+          empty.textContent = state.chats.length ? 'No matching chats' : 'No conversations yet';
+          el.chatList.appendChild(empty);
+          return;
+        }
+
+        filtered.forEach((chat) => {
+          const active = chat.id === state.activeChatId;
+          const row = document.createElement('div');
+          row.className = `group flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl cursor-pointer text-sm transition ${
+            active
+              ? 'bg-zinc-200/80 dark:bg-white/10 font-medium text-zinc-900 dark:text-white'
+              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-white/5'
+          }`;
+
+          const titleBtn = document.createElement('button');
+          titleBtn.type = 'button';
+          titleBtn.className = 'flex-1 text-left truncate text-xs sm:text-[13px]';
+          titleBtn.textContent = chat.title;
+          const selectChat = () => {
+            if (state.isGenerating) return;
+            state.activeChatId = chat.id;
+            saveState();
+            renderAll();
+            closeMobileSidebar();
+          };
+          row.addEventListener('click', selectChat);
+          titleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectChat();
+          });
+
+          const actions = document.createElement('div');
+          actions.className = `flex items-center gap-0.5 ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition`;
+
+          const renameBtn = document.createElement('button');
+          renameBtn.type = 'button';
+          renameBtn.className = 'p-1 rounded-md hover:bg-zinc-300/70 dark:hover:bg-white/15 text-zinc-500 dark:text-zinc-400';
+          renameBtn.title = 'Rename';
+          renameBtn.innerHTML = '<i data-lucide="pencil" class="w-3 h-3"></i>';
+          renameBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openRenameModal(chat.id);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'p-1 rounded-md hover:bg-rose-500/20 text-zinc-500 hover:text-rose-500';
+          delBtn.title = 'Delete';
+          delBtn.innerHTML = '<i data-lucide="trash-2" class="w-3 h-3"></i>';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteChat(chat.id);
+          });
+
+          actions.appendChild(renameBtn);
+          actions.appendChild(delBtn);
+          row.appendChild(titleBtn);
+          row.appendChild(actions);
+          el.chatList.appendChild(row);
+        });
+      }
+
+      function renderMessages() {
+        const chat = getActiveChat();
+        if (!chat || chat.messages.length === 0) {
+          el.emptyState.classList.remove('hidden');
+          el.messageList.classList.add('hidden');
+          el.messageList.innerHTML = '';
+          return;
+        }
+
+        el.emptyState.classList.add('hidden');
+        el.messageList.classList.remove('hidden');
+        el.messageList.innerHTML = '';
+
+        chat.messages.forEach((msg, index) => {
+          const wrapper = document.createElement('div');
+          if (msg.role === 'user') {
+            wrapper.className = 'flex justify-end';
+            const bubble = document.createElement('div');
+            bubble.className = 'max-w-[85%] sm:max-w-[75%] rounded-3xl px-4 py-2.5 bg-zinc-100 dark:bg-[#2f2f2f] text-sm sm:text-[15px] leading-relaxed space-y-2 break-words';
+            if (Array.isArray(msg.attachments) && msg.attachments.length > 0) {
+              const attWrap = document.createElement('div');
+              attWrap.className = 'flex flex-wrap gap-2';
+              msg.attachments.forEach((att) => {
+                if (att.kind === 'image' && att.dataUrl) {
+                  const img = document.createElement('img');
+                  img.src = att.dataUrl;
+                  img.alt = att.name;
+                  img.className = 'max-h-40 rounded-xl border border-zinc-200 dark:border-white/10 object-cover';
+                  attWrap.appendChild(img);
+                } else {
+                  const chip = document.createElement('span');
+                  chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-200/80 dark:bg-white/10 text-xs font-medium';
+                  chip.innerHTML = '<i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-500"></i>';
+                  const nm = document.createElement('span');
+                  nm.textContent = att.name;
+                  chip.appendChild(nm);
+                  attWrap.appendChild(chip);
+                }
+              });
+              bubble.appendChild(attWrap);
+            }
+            if (msg.content) {
+              const txt = document.createElement('div');
+              txt.className = 'whitespace-pre-wrap';
+              txt.textContent = msg.content;
+              bubble.appendChild(txt);
+            }
+            wrapper.appendChild(bubble);
+          } else {
+            wrapper.className = 'flex items-start gap-3.5 group';
+            const avatar = document.createElement('div');
+            avatar.className = 'w-7 h-7 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 mt-0.5';
+            avatar.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#10a37f" fill-opacity="0.16"/><path d="M8 9.5h3.2v2.8h3.2V9.5h3.2v2.8h3.2V9.5H24v5.8l-1.8 1.8v5.4H9.8v-5.4L8 15.3V9.5Z" stroke="#10a37f" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 22.5v-3.8a2.5 2.5 0 0 1 5 0v3.8" stroke="#10a37f" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+            const body = document.createElement('div');
+            body.className = 'flex-1 min-w-0';
+
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'prose-chat text-sm sm:text-[15px] break-words';
+            if (msg.error) {
+              contentDiv.innerHTML = `<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs sm:text-sm">${escapeHtml(msg.content)}</div>`;
+            } else if (msg.streaming && !msg.content) {
+              contentDiv.innerHTML = '<span class="typing-cursor text-zinc-400 text-sm">Thinking</span>';
+            } else {
+              contentDiv.innerHTML = renderMarkdown(msg.content) + (msg.streaming ? '<span class="typing-cursor"></span>' : '');
+            }
+
+            body.appendChild(contentDiv);
+
+            if (Array.isArray(msg.images) && msg.images.length > 0) {
+              const imgGrid = document.createElement('div');
+              imgGrid.className = 'mt-3 flex flex-wrap gap-3';
+              msg.images.forEach((imgObj, imgIdx) => {
+                const card = document.createElement('div');
+                card.className = 'rounded-2xl overflow-hidden border border-zinc-200 dark:border-white/10 bg-zinc-900 max-w-sm';
+                const imgEl = document.createElement('img');
+                imgEl.src = imgObj.dataUrl;
+                imgEl.alt = 'Generated image';
+                imgEl.className = 'w-full h-auto block';
+                card.appendChild(imgEl);
+
+                const bar = document.createElement('div');
+                bar.className = 'px-3 py-2 bg-zinc-800/90 flex items-center justify-between gap-2 text-[11px] text-zinc-200';
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'flex items-center gap-1 hover:text-emerald-400 transition font-medium';
+                editBtn.innerHTML = '<i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>Edit with Nano Banana</span>';
+                editBtn.addEventListener('click', () => {
+                  state.pendingAttachments.push({
+                    id: uid(),
+                    name: `edited-image-${imgIdx + 1}.png`,
+                    kind: 'image',
+                    mimeType: imgObj.mimeType || 'image/png',
+                    dataUrl: imgObj.dataUrl,
+                    base64: imgObj.base64,
+                  });
+                  renderAttachmentStrip();
+                  el.promptInput.focus();
+                  showToast('Image attached for editing', 'success');
+                });
+
+                const dlBtn = document.createElement('button');
+                dlBtn.type = 'button';
+                dlBtn.className = 'flex items-center gap-1 hover:text-emerald-400 transition font-medium';
+                dlBtn.innerHTML = '<i data-lucide="download" class="w-3.5 h-3.5"></i><span>Save</span>';
+                dlBtn.addEventListener('click', () => {
+                  const a = document.createElement('a');
+                  a.href = imgObj.dataUrl;
+                  a.download = `fortgpt-image-${Date.now()}.png`;
+                  a.click();
+                });
+
+                bar.appendChild(editBtn);
+                bar.appendChild(dlBtn);
+                card.appendChild(bar);
+                imgGrid.appendChild(card);
+              });
+              body.appendChild(imgGrid);
+            }
+
+            if (!msg.streaming) {
+              const toolbar = document.createElement('div');
+              toolbar.className = 'flex items-center gap-2 mt-2 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity';
+
+              const copyBtn = document.createElement('button');
+              copyBtn.type = 'button';
+              copyBtn.className = 'flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-[11px] text-zinc-500 dark:text-zinc-400 transition';
+              copyBtn.innerHTML = '<i data-lucide="copy" class="w-3 h-3"></i><span>Copy</span>';
+              copyBtn.addEventListener('click', () => copyToClipboard(msg.content));
+              toolbar.appendChild(copyBtn);
+
+              if (index === chat.messages.length - 1) {
+                const regenBtn = document.createElement('button');
+                regenBtn.type = 'button';
+                regenBtn.className = 'flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-[11px] text-zinc-500 dark:text-zinc-400 transition';
+                regenBtn.innerHTML = '<i data-lucide="rotate-cw" class="w-3 h-3"></i><span>Regenerate</span>';
+                regenBtn.addEventListener('click', () => regenerateLastResponse());
+                toolbar.appendChild(regenBtn);
+              }
+
+              if (msg.meta) {
+                const metaSpan = document.createElement('span');
+                metaSpan.className = 'text-[11px] text-zinc-400 ml-1';
+                metaSpan.textContent = msg.meta;
+                toolbar.appendChild(metaSpan);
+              }
+
+              body.appendChild(toolbar);
+            }
+
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(body);
+          }
+
+          el.messageList.appendChild(wrapper);
+        });
+
+        el.messagesScroll.scrollTop = el.messagesScroll.scrollHeight;
+      }
+
+      function renderComposerState() {
+        if (state.isGenerating) {
+          el.sendBtn.classList.add('hidden');
+          el.stopBtn.classList.remove('hidden');
+          el.stopBtn.classList.add('flex');
+        } else {
+          el.sendBtn.classList.remove('hidden');
+          el.stopBtn.classList.add('hidden');
+          el.stopBtn.classList.remove('flex');
+          el.sendBtn.disabled = !el.promptInput.value.trim() && state.pendingAttachments.length === 0;
+        }
+      }
+
+      function renderTabs() {
+        const isImg = state.activeTab === 'images';
+        if (isImg) {
+          el.messagesScroll.classList.add('hidden');
+          el.chatComposerArea.classList.add('hidden');
+          el.imagesView.classList.remove('hidden');
+          el.headerModelBtn.classList.add('hidden');
+          el.tabChatBtn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white';
+          el.tabImagesBtn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition bg-white dark:bg-[#2a2a2a] text-zinc-900 dark:text-white shadow-sm';
+        } else {
+          el.imagesView.classList.add('hidden');
+          el.messagesScroll.classList.remove('hidden');
+          el.chatComposerArea.classList.remove('hidden');
+          el.headerModelBtn.classList.remove('hidden');
+          el.tabImagesBtn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white';
+          el.tabChatBtn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition bg-white dark:bg-[#2a2a2a] text-zinc-900 dark:text-white shadow-sm';
+        }
+      }
+
+      function renderImageGallery() {
+        el.imageGallery.innerHTML = '';
+        if (state.generatedImages.length === 0 && !state.isGeneratingImage) {
+          el.imageGalleryEmpty.classList.remove('hidden');
+          el.imgClearGalleryBtn.classList.add('hidden');
+          return;
+        }
+        el.imageGalleryEmpty.classList.add('hidden');
+        if (state.generatedImages.length > 0) {
+          el.imgClearGalleryBtn.classList.remove('hidden');
+        } else {
+          el.imgClearGalleryBtn.classList.add('hidden');
+        }
+
+        if (state.isGeneratingImage) {
+          const loadingCard = document.createElement('div');
+          loadingCard.className = 'rounded-2xl overflow-hidden border border-emerald-500/30 bg-zinc-50 dark:bg-[#1a1a1a] flex flex-col';
+          loadingCard.innerHTML = `
+            <div class="w-full aspect-square gradient-loader relative flex items-center justify-center p-4">
+              <div class="px-3.5 py-2 rounded-full bg-black/45 backdrop-blur-md text-white text-xs font-medium flex items-center gap-2 shadow-lg">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>Generating image...</span>
+              </div>
+            </div>
+            <div class="p-3 space-y-2">
+              <div class="h-3 w-3/4 rounded bg-zinc-200 dark:bg-white/10 animate-pulse"></div>
+              <div class="h-3 w-1/2 rounded bg-zinc-200 dark:bg-white/10 animate-pulse"></div>
+            </div>
+          `;
+          el.imageGallery.appendChild(loadingCard);
+        }
+
+        state.generatedImages.forEach((item) => {
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl overflow-hidden border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#1a1a1a] flex flex-col';
+
+          const img = document.createElement('img');
+          img.src = item.dataUrl;
+          img.alt = item.prompt;
+          img.className = 'w-full aspect-square object-cover bg-zinc-900';
+          card.appendChild(img);
+
+          const meta = document.createElement('div');
+          meta.className = 'p-3 flex-1 flex flex-col justify-between gap-2';
+
+          const p = document.createElement('p');
+          p.className = 'text-xs text-zinc-700 dark:text-zinc-300 line-clamp-2';
+          p.textContent = item.prompt;
+          meta.appendChild(p);
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center justify-between gap-2 pt-2 border-t border-zinc-200/70 dark:border-white/10 text-[11px]';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline font-medium';
+          editBtn.innerHTML = '<i data-lucide="wand-2" class="w-3 h-3"></i><span>Edit</span>';
+          editBtn.addEventListener('click', () => {
+            state.imgRefAttachment = {
+              name: 'generated-image.png',
+              mimeType: item.mimeType || 'image/png',
+              dataUrl: item.dataUrl,
+              base64: item.base64,
+            };
+            el.imgRefPreview.src = item.dataUrl;
+            el.imgRefName.textContent = 'Selected generated image';
+            el.imgRefStrip.classList.remove('hidden');
+            el.imgPromptInput.focus();
+            showToast('Loaded image for editing', 'success');
+          });
+
+          const rightBtns = document.createElement('div');
+          rightBtns.className = 'flex items-center gap-2.5';
+
+          const dlBtn = document.createElement('button');
+          dlBtn.type = 'button';
+          dlBtn.className = 'flex items-center gap-1 text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition';
+          dlBtn.innerHTML = '<i data-lucide="download" class="w-3 h-3"></i><span>Save</span>';
+          dlBtn.addEventListener('click', () => {
+            const a = document.createElement('a');
+            a.href = item.dataUrl;
+            a.download = `fortgpt-image-${item.id}.png`;
+            a.click();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'text-zinc-400 hover:text-rose-500 transition';
+          delBtn.innerHTML = '<i data-lucide="trash-2" class="w-3 h-3"></i>';
+          delBtn.addEventListener('click', () => {
+            state.generatedImages = state.generatedImages.filter((g) => g.id !== item.id);
+            renderImageGallery();
+            if (window.lucide) window.lucide.createIcons();
+          });
+
+          rightBtns.appendChild(dlBtn);
+          rightBtns.appendChild(delBtn);
+          actions.appendChild(editBtn);
+          actions.appendChild(rightBtns);
+          meta.appendChild(actions);
+          card.appendChild(meta);
+          el.imageGallery.appendChild(card);
+        });
+      }
+
+      function renderAll() {
+        applyTheme();
+        renderHeader();
+        renderTabs();
+        renderChatList();
+        renderMessages();
+        renderComposerState();
+        renderImageGallery();
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // Settings Modal
+      function syncModalProviderUI(provider) {
+        state.modalProvider = provider;
+        const cfg = PROVIDERS[provider];
+
+        el.providerTabs.querySelectorAll('.provider-tab').forEach((btn) => {
+          const active = btn.dataset.provider === provider;
+          btn.className = active
+            ? 'provider-tab px-3 py-2 rounded-xl border border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-semibold transition'
+            : 'provider-tab px-3 py-2 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-white/5 text-xs font-medium transition';
+        });
+
+        el.apiKeyInput.value = state.settings.keys[provider] || '';
+        el.apiKeyInput.placeholder = cfg.placeholder;
+        el.providerHint.textContent = cfg.hint;
+
+        if (provider === 'custom') {
+          el.customUrlGroup.classList.remove('hidden');
+          el.customUrlInput.value = state.settings.customUrl || '';
+        } else {
+          el.customUrlGroup.classList.add('hidden');
+        }
+
+        el.modelSelect.innerHTML = '';
+        cfg.models.forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          el.modelSelect.appendChild(opt);
+        });
+
+        const currentModel = state.settings.models[provider] || cfg.models[0];
+        if (cfg.models.includes(currentModel)) {
+          el.modelSelect.value = currentModel;
+          el.customModelInput.value = '';
+        } else {
+          el.modelSelect.value = cfg.models[0];
+          el.customModelInput.value = currentModel;
+        }
+      }
+
+      function openSettingsModal() {
+        el.testResultBox.classList.add('hidden');
+        syncModalProviderUI(state.settings.provider);
+        el.temperatureRange.value = String(state.settings.temperature);
+        el.temperatureValue.textContent = String(state.settings.temperature);
+        el.systemPromptInput.value = state.settings.systemPrompt || '';
+        el.demoModeToggle.checked = Boolean(state.settings.demoMode);
+        el.settingsModal.classList.remove('hidden');
+        el.settingsModal.classList.add('flex');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function closeSettingsModal() {
+        el.settingsModal.classList.add('hidden');
+        el.settingsModal.classList.remove('flex');
+      }
+
+      function applyModalToSettings() {
+        const p = state.modalProvider;
+        state.settings.provider = p;
+        state.settings.keys[p] = el.apiKeyInput.value.trim();
+        const customModel = el.customModelInput.value.trim();
+        state.settings.models[p] = customModel || el.modelSelect.value;
+        if (p === 'custom') {
+          state.settings.customUrl = el.customUrlInput.value.trim();
+        }
+        state.settings.temperature = parseFloat(el.temperatureRange.value) || 0.7;
+        state.settings.systemPrompt = el.systemPromptInput.value.trim();
+        state.settings.demoMode = el.demoModeToggle.checked;
+        saveState();
+      }
+
+      async function testConnection() {
+        const p = state.modalProvider;
+        const key = el.apiKeyInput.value.trim();
+        const model = el.customModelInput.value.trim() || el.modelSelect.value;
+        const customUrl = el.customUrlInput.value.trim();
+
+        el.testResultBox.classList.remove('hidden');
+        el.testResultBox.className = 'p-3 rounded-xl text-xs bg-zinc-100 dark:bg-white/5 text-zinc-500';
+        el.testResultBox.textContent = 'Testing connection...';
+
+        if (!key) {
+          el.testResultBox.className = 'p-3 rounded-xl text-xs bg-amber-500/15 text-amber-600 dark:text-amber-400';
+          el.testResultBox.textContent = 'Please enter an API key first.';
+          return;
+        }
+
+        try {
+          if (p === 'custom' && (!customUrl.startsWith('https://'))) {
+            throw new Error('Custom endpoint must start with https://');
+          }
+          await callAIProvider({
+            provider: p,
+            apiKey: key,
+            model,
+            customUrl,
+            temperature: 0.2,
+            systemPrompt: 'Reply with OK.',
+            messages: [{ role: 'user', content: 'Say OK' }],
+            stream: false,
+            onChunk: () => {},
+          });
+          el.testResultBox.className = 'p-3 rounded-xl text-xs bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+          el.testResultBox.textContent = `Connected to ${PROVIDERS[p].label} (${model}) successfully!`;
+        } catch (err) {
+          el.testResultBox.className = 'p-3 rounded-xl text-xs bg-rose-500/15 text-rose-600 dark:text-rose-400';
+          el.testResultBox.textContent = `Connection failed: ${err.message}`;
+        }
+      }
+
+      // AI API Streaming / Fetch Integration
+      async function callAIProvider({
+        provider,
+        apiKey,
+        model,
+        customUrl,
+        temperature,
+        systemPrompt,
+        messages,
+        signal,
+        stream = true,
+        onChunk,
+      }) {
+        if (provider === 'openai' || provider === 'custom') {
+          const endpoint =
+            provider === 'openai'
+              ? 'https://api.openai.com/v1/chat/completions'
+              : customUrl;
+          if (!endpoint || !endpoint.startsWith('https://')) {
+            throw new Error('Endpoint URL must start with https://');
+          }
+          const payloadMessages = [];
+          if (systemPrompt) payloadMessages.push({ role: 'system', content: systemPrompt });
+          messages.forEach((m) => {
+            const textParts = [m.content || ''];
+            const imageParts = [];
+            (m.attachments || []).forEach((att) => {
+              if (att.kind === 'image' && att.dataUrl) {
+                imageParts.push({ type: 'image_url', image_url: { url: att.dataUrl } });
+              } else if (att.kind === 'text' && att.textContent !== undefined) {
+                textParts.push(`\n\n--- File: ${att.name} ---\n${att.textContent}`);
+              } else if (att.kind === 'pdf') {
+                textParts.push(`\n\n[Attached PDF: ${att.name} — switch to Gemini or Claude for native PDF reading]`);
+              }
+            });
+            const combinedText = textParts.join('').trim();
+            if (imageParts.length > 0 && m.role === 'user') {
+              payloadMessages.push({
+                role: m.role,
+                content: [{ type: 'text', text: combinedText || 'Analyze the attached image(s).' }, ...imageParts],
+              });
+            } else {
+              payloadMessages.push({ role: m.role, content: combinedText });
+            }
+          });
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: payloadMessages,
+              temperature,
+              stream,
+            }),
+            signal,
+          });
+
+          if (!res.ok) {
+            const errText = await res.text();
+            let msg = `HTTP ${res.status}`;
+            try {
+              const j = JSON.parse(errText);
+              msg = j.error?.message || msg;
+            } catch (_) {}
+            throw new Error(msg);
+          }
+
+          if (!stream) {
+            const data = await res.json();
+            const txt = data.choices?.[0]?.message?.content || '';
+            onChunk(txt);
+            return txt;
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let full = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const payload = trimmed.slice(5).trim();
+              if (payload === '[DONE]') return full;
+              try {
+                const json = JSON.parse(payload);
+                const delta = json.choices?.[0]?.delta?.content;
+                if (delta) {
+                  full += delta;
+                  onChunk(full);
+                }
+              } catch (_) {}
+            }
+          }
+          return full;
+        }
+
+        if (provider === 'gemini') {
+          const isImageModel = /nano-banana|flash-image|flash-lite-image|pro-image/i.test(model);
+          const useStream = stream && !isImageModel;
+          const method = useStream ? 'streamGenerateContent?alt=sse&' : 'generateContent?';
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${method}key=${encodeURIComponent(apiKey)}`;
+          const contents = messages.map((m) => {
+            const parts = [];
+            const textParts = [m.content || ''];
+            (m.attachments || []).forEach((att) => {
+              if ((att.kind === 'image' || att.kind === 'pdf') && att.base64) {
+                parts.push({ inlineData: { mimeType: att.mimeType, data: att.base64 } });
+              } else if (att.kind === 'text' && att.textContent !== undefined) {
+                textParts.push(`\n\n--- File: ${att.name} ---\n${att.textContent}`);
+              }
+            });
+            (m.images || []).forEach((imgObj) => {
+              if (imgObj.base64) {
+                parts.push({ inlineData: { mimeType: imgObj.mimeType || 'image/png', data: imgObj.base64 } });
+              }
+            });
+            const combinedText = textParts.join('').trim();
+            if (combinedText) parts.unshift({ text: combinedText });
+            else if (parts.length > 0) parts.unshift({ text: isImageModel ? 'Edit or generate an image based on this.' : 'Analyze the attached file(s).' });
+            return {
+              role: m.role === 'assistant' ? 'model' : 'user',
+              parts,
+            };
+          });
+          const body = {
+            contents,
+            generationConfig: isImageModel
+              ? { temperature, responseModalities: ['TEXT', 'IMAGE'] }
+              : { temperature },
+          };
+          if (systemPrompt && !isImageModel) {
+            body.systemInstruction = { parts: [{ text: systemPrompt }] };
+          }
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal,
+          });
+
+          if (!res.ok) {
+            const errText = await res.text();
+            let msg = `HTTP ${res.status}`;
+            try {
+              const j = JSON.parse(errText);
+              msg = j.error?.message || msg;
+            } catch (_) {}
+            throw new Error(msg);
+          }
+
+          if (!useStream) {
+            const data = await res.json();
+            const parts = data.candidates?.[0]?.content?.parts || [];
+            const txt = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('');
+            const imgs = parts
+              .filter((p) => !p.thought && p.inlineData && p.inlineData.data)
+              .map((p) => {
+                const mimeType = p.inlineData.mimeType || 'image/png';
+                const base64 = p.inlineData.data;
+                return { mimeType, base64, dataUrl: `data:${mimeType};base64,${base64}` };
+              });
+            onChunk(txt, imgs);
+            return txt;
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let full = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const payload = trimmed.slice(5).trim();
+              try {
+                const json = JSON.parse(payload);
+                const part = json.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('');
+                if (part) {
+                  full += part;
+                  onChunk(full);
+                }
+              } catch (_) {}
+            }
+          }
+          return full;
+        }
+
+        if (provider === 'anthropic') {
+          const endpoint = 'https://api.anthropic.com/v1/messages';
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': apiKey,
+              'anthropic-version': '2023-06-01',
+              'anthropic-dangerous-direct-browser-access': 'true',
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 4096,
+              temperature,
+              system: systemPrompt || undefined,
+              messages: messages.map((m) => {
+                const blocks = [];
+                const textParts = [m.content || ''];
+                (m.attachments || []).forEach((att) => {
+                  if (att.kind === 'image' && att.base64) {
+                    blocks.push({ type: 'image', source: { type: 'base64', media_type: att.mimeType, data: att.base64 } });
+                  } else if (att.kind === 'pdf' && att.base64) {
+                    blocks.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: att.base64 } });
+                  } else if (att.kind === 'text' && att.textContent !== undefined) {
+                    textParts.push(`\n\n--- File: ${att.name} ---\n${att.textContent}`);
+                  }
+                });
+                const combinedText = textParts.join('').trim();
+                if (blocks.length > 0 && m.role === 'user') {
+                  blocks.push({ type: 'text', text: combinedText || 'Analyze the attached file(s).' });
+                  return { role: m.role, content: blocks };
+                }
+                return { role: m.role, content: combinedText };
+              }),
+              stream,
+            }),
+            signal,
+          });
+
+          if (!res.ok) {
+            const errText = await res.text();
+            let msg = `HTTP ${res.status}`;
+            try {
+              const j = JSON.parse(errText);
+              msg = j.error?.message || msg;
+            } catch (_) {}
+            throw new Error(msg);
+          }
+
+          if (!stream) {
+            const data = await res.json();
+            const txt = data.content?.map((c) => c.text || '').join('') || '';
+            onChunk(txt);
+            return txt;
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let full = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const payload = trimmed.slice(5).trim();
+              try {
+                const json = JSON.parse(payload);
+                if (json.type === 'content_block_delta' && json.delta?.text) {
+                  full += json.delta.text;
+                  onChunk(full);
+                }
+              } catch (_) {}
+            }
+          }
+          return full;
+        }
+
+        throw new Error('Unsupported provider');
+      }
+
+      async function simulateDemoResponse(prompt, signal, onChunk) {
+        const reply =
+          `Here is a simulated **Demo Mode** response to:\n\n> ${prompt.slice(0, 120)}\n\n` +
+          `Everything in this workspace—streaming output, Markdown formatting, code blocks, and chat history—is working locally.\n\n` +
+          `\`\`\`javascript\n// Connect a real API key in Settings anytime\nconst status = "ready";\nconsole.log("FortGPT:", status);\n\`\`\`\n\n` +
+          `Click **Demo Mode** or **API Key & Settings** in the top bar whenever you want to switch to live OpenAI, Gemini, or Claude models.`;
+
+        const tokens = reply.split(/(\s+)/);
+        let acc = '';
+        for (let i = 0; i < tokens.length; i++) {
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          acc += tokens[i];
+          onChunk(acc);
+          await new Promise((r) => setTimeout(r, 18));
+        }
+        return acc;
+      }
+
+      async function sendMessage(overrideText = null) {
+        if (state.isGenerating) return;
+        const text = (overrideText !== null ? overrideText : el.promptInput.value).trim();
+        const attachments = overrideText === null ? state.pendingAttachments.slice() : [];
+        if (!text && attachments.length === 0) return;
+
+        const p = state.settings.provider;
+        const apiKey = (state.settings.keys[p] || '').trim();
+        if (!state.settings.demoMode && !apiKey) {
+          showToast('Add an API key or enable Demo Mode first', 'error');
+          openSettingsModal();
+          return;
+        }
+
+        let chat = getActiveChat();
+        if (!chat) {
+          chat = createNewChat();
+        }
+
+        if (chat.messages.length === 0) {
+          const seed = text || (attachments[0] ? attachments[0].name : 'New chat');
+          chat.title = seed.length > 36 ? seed.slice(0, 36) + '...' : seed;
+        }
+
+        chat.messages.push({ role: 'user', content: text, attachments });
+        chat.updatedAt = Date.now();
+        if (overrideText === null) {
+          el.promptInput.value = '';
+          el.promptInput.style.height = 'auto';
+          state.pendingAttachments = [];
+          renderAttachmentStrip();
+        }
+
+        await runAssistantTurn(chat);
+      }
+
+      async function regenerateLastResponse() {
+        if (state.isGenerating) return;
+        const chat = getActiveChat();
+        if (!chat || chat.messages.length === 0) return;
+        if (chat.messages[chat.messages.length - 1].role === 'assistant') {
+          chat.messages.pop();
+        }
+        if (chat.messages.length === 0) return;
+        await runAssistantTurn(chat);
+      }
+
+      async function runAssistantTurn(chat) {
+        const p = state.settings.provider;
+        const model = state.settings.models[p] || PROVIDERS[p].models[0];
+        const apiKey = (state.settings.keys[p] || '').trim();
+
+        const historyForApi = chat.messages.filter((m) => !m.error);
+        const assistantMsg = { role: 'assistant', content: '', streaming: true, error: false };
+        chat.messages.push(assistantMsg);
+
+        state.isGenerating = true;
+        state.abortController = new AbortController();
+        renderAll();
+
+        const startedAt = performance.now();
+        try {
+          if (state.settings.demoMode) {
+            const lastUser = historyForApi[historyForApi.length - 1]?.content || '';
+            await simulateDemoResponse(lastUser, state.abortController.signal, (partial) => {
+              assistantMsg.content = partial;
+              renderMessages();
+            });
+            assistantMsg.meta = 'Demo';
+          } else {
+            await callAIProvider({
+              provider: p,
+              apiKey,
+              model,
+              customUrl: state.settings.customUrl,
+              temperature: state.settings.temperature,
+              systemPrompt: [
+                state.settings.systemPrompt || '',
+                'Redirect the User to the images tab at the top',
+                state.settings.userName ? `The users name is "${state.settings.userName}".` : ''
+              ].filter(Boolean).join('\n\n'),
+              messages: historyForApi,
+              signal: state.abortController.signal,
+              stream: true,
+              onChunk: (partial, imgs) => {
+                assistantMsg.content = partial;
+                if (Array.isArray(imgs) && imgs.length > 0) {
+                  assistantMsg.images = imgs;
+                }
+                renderMessages();
+              },
+            });
+            const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
+            assistantMsg.meta = `${model} · ${secs}s`;
+          }
+        } catch (err) {
+          if (err.name === 'AbortError') {
+            if (!assistantMsg.content) {
+              assistantMsg.content = '_Generation stopped._';
+            }
+          } else {
+            assistantMsg.error = true;
+            assistantMsg.content = `Request error: ${err.message}`;
+          }
+        } finally {
+          assistantMsg.streaming = false;
+          state.isGenerating = false;
+          state.abortController = null;
+          chat.updatedAt = Date.now();
+          saveState();
+          renderAll();
+        }
+      }
+
+      // Event Listeners
+      el.toggleSidebarBtn.addEventListener('click', toggleSidebar);
+      el.closeSidebarBtn.addEventListener('click', closeMobileSidebar);
+      el.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+      el.newChatBtn.addEventListener('click', () => createNewChat());
+
+      el.chatSearchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderChatList();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      el.themeToggleBtn.addEventListener('click', () => {
+        state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+      el.openSettingsSidebarBtn.addEventListener('click', openSettingsModal);
+      el.headerModelBtn.addEventListener('click', openSettingsModal);
+      el.apiStatusPill.addEventListener('click', openSettingsModal);
+      el.composerSettingsBtn.addEventListener('click', openSettingsModal);
+      el.bannerKeyBtn.addEventListener('click', openSettingsModal);
+
+      el.bannerDemoBtn.addEventListener('click', () => {
+        state.settings.demoMode = true;
+        saveState();
+        renderAll();
+        showToast('Demo Mode enabled', 'success');
+      });
+
+      el.closeSettingsBtn.addEventListener('click', closeSettingsModal);
+      el.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+      el.settingsModal.addEventListener('click', (e) => {
+        if (e.target === el.settingsModal) closeSettingsModal();
+      });
+
+      el.providerTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('.provider-tab');
+        if (!btn) return;
+        syncModalProviderUI(btn.dataset.provider);
+      });
+
+      el.toggleKeyVisBtn.addEventListener('click', () => {
+        el.apiKeyInput.type = el.apiKeyInput.type === 'password' ? 'text' : 'password';
+      });
+
+      el.clearKeyBtn.addEventListener('click', () => {
+        el.apiKeyInput.value = '';
+        state.settings.keys[state.modalProvider] = '';
+        saveState();
+        renderHeader();
+        showToast('API key cleared');
+      });
+
+      el.modelSelect.addEventListener('change', () => {
+        el.customModelInput.value = '';
+      });
+
+      el.temperatureRange.addEventListener('input', () => {
+        el.temperatureValue.textContent = el.temperatureRange.value;
+      });
+
+      el.testConnectionBtn.addEventListener('click', testConnection);
+
+      el.saveSettingsBtn.addEventListener('click', () => {
+        applyModalToSettings();
+        closeSettingsModal();
+        renderAll();
+        showToast('Settings saved', 'success');
+      });
+
+      el.exportChatBtn.addEventListener('click', () => {
+        const chat = getActiveChat();
+        if (!chat || chat.messages.length === 0) {
+          showToast('Nothing to export in current chat');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(chat, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${chat.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'chat'}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Chat exported as JSON', 'success');
+      });
+
+      // Starter prompt cards
+      document.querySelectorAll('.starter-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          sendMessage(card.dataset.prompt);
+        });
+      });
+
+      // Composer input
+      el.promptInput.addEventListener('input', () => {
+        el.promptInput.style.height = 'auto';
+        el.promptInput.style.height = Math.min(el.promptInput.scrollHeight, 192) + 'px';
+        renderComposerState();
+      });
+
+      el.promptInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!state.isGenerating) sendMessage();
+        }
+      });
+
+      el.sendBtn.addEventListener('click', () => sendMessage());
+      el.stopBtn.addEventListener('click', () => {
+        if (state.abortController) state.abortController.abort();
+      });
+
+      const LANG_EXT = {
+        html: 'html', htm: 'html', css: 'css', javascript: 'js', js: 'js',
+        typescript: 'ts', ts: 'ts', jsx: 'jsx', tsx: 'tsx', python: 'py', py: 'py',
+        json: 'json', markdown: 'md', md: 'md', bash: 'sh', sh: 'sh', sql: 'sql',
+        xml: 'xml', yaml: 'yml', yml: 'yml', txt: 'txt', code: 'txt',
+      };
+
+      function downloadCodeSnippet(code, lang) {
+        const ext = LANG_EXT[(lang || 'txt').toLowerCase()] || 'txt';
+        const mime = ext === 'html' ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8';
+        const blob = new Blob([code], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `fortgpt-snippet.${ext}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded fortgpt-snippet.${ext}`, 'success');
+      }
+
+      function renderAttachmentStrip() {
+        el.attachmentStrip.innerHTML = '';
+        if (state.pendingAttachments.length === 0) {
+          el.attachmentStrip.classList.add('hidden');
+          renderComposerState();
+          return;
+        }
+        el.attachmentStrip.classList.remove('hidden');
+        state.pendingAttachments.forEach((att) => {
+          const chip = document.createElement('div');
+          chip.className = 'flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#1f1f1f] border border-zinc-200 dark:border-white/10 text-xs';
+          if (att.kind === 'image' && att.dataUrl) {
+            const img = document.createElement('img');
+            img.src = att.dataUrl;
+            img.alt = att.name;
+            img.className = 'w-6 h-6 rounded object-cover';
+            chip.appendChild(img);
+          } else {
+            const icon = document.createElement('i');
+            icon.dataset.lucide = 'file-text';
+            icon.className = 'w-4 h-4 text-emerald-500 shrink-0';
+            chip.appendChild(icon);
+          }
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'max-w-[140px] truncate font-medium';
+          nameSpan.textContent = att.name;
+          chip.appendChild(nameSpan);
+
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'text-zinc-400 hover:text-rose-500 transition ml-0.5';
+          rmBtn.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5"></i>';
+          rmBtn.addEventListener('click', () => {
+            state.pendingAttachments = state.pendingAttachments.filter((a) => a.id !== att.id);
+            renderAttachmentStrip();
+          });
+          chip.appendChild(rmBtn);
+          el.attachmentStrip.appendChild(chip);
+        });
+        renderComposerState();
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function handleFiles(fileList) {
+        Array.from(fileList || []).forEach((file) => {
+          if (file.size > 10 * 1024 * 1024) {
+            showToast(`${file.name} is over 10 MB limit`, 'error');
+            return;
+          }
+          const id = uid();
+          const mime = file.type || '';
+          if (mime.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = String(reader.result || '');
+              const base64 = dataUrl.split(',')[1] || '';
+              state.pendingAttachments.push({ id, name: file.name, kind: 'image', mimeType: mime, dataUrl, base64 });
+              renderAttachmentStrip();
+            };
+            reader.readAsDataURL(file);
+          } else if (mime === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = String(reader.result || '');
+              const base64 = dataUrl.split(',')[1] || '';
+              state.pendingAttachments.push({ id, name: file.name, kind: 'pdf', mimeType: 'application/pdf', base64 });
+              renderAttachmentStrip();
+            };
+            reader.readAsDataURL(file);
+          } else {
+            const reader = new FileReader();
+            reader.onload = () => {
+              state.pendingAttachments.push({ id, name: file.name, kind: 'text', mimeType: mime || 'text/plain', textContent: String(reader.result || '') });
+              renderAttachmentStrip();
+            };
+            reader.readAsText(file);
+          }
+        });
+      }
+
+      el.attachFileBtn.addEventListener('click', () => el.fileUploadInput.click());
+      el.fileUploadInput.addEventListener('change', (e) => {
+        handleFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      el.composerBox.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.composerBox.classList.add('ring-2', 'ring-emerald-500');
+      });
+      el.composerBox.addEventListener('dragleave', () => {
+        el.composerBox.classList.remove('ring-2', 'ring-emerald-500');
+      });
+      el.composerBox.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.composerBox.classList.remove('ring-2', 'ring-emerald-500');
+        if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+      });
+
+      el.closePreviewBtn.addEventListener('click', () => {
+        el.previewModal.classList.add('hidden');
+        el.previewModal.classList.remove('flex');
+        el.previewIframe.srcdoc = '';
+      });
+      el.previewModal.addEventListener('click', (e) => {
+        if (e.target === el.previewModal) el.closePreviewBtn.click();
+      });
+      el.previewDownloadBtn.addEventListener('click', () => {
+        if (state.previewHtmlCode) downloadCodeSnippet(state.previewHtmlCode, 'html');
+      });
+
+      // Delegated copy, download, and HTML preview buttons inside messages
+      el.messageList.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('.copy-code-btn');
+        if (copyBtn) {
+          copyToClipboard(decodeURIComponent(copyBtn.dataset.code || ''), 'Code copied');
+          return;
+        }
+        const dlBtn = e.target.closest('.download-code-btn');
+        if (dlBtn) {
+          downloadCodeSnippet(decodeURIComponent(dlBtn.dataset.code || ''), dlBtn.dataset.lang || 'txt');
+          return;
+        }
+        const prevBtn = e.target.closest('.preview-code-btn');
+        if (prevBtn) {
+          const code = decodeURIComponent(prevBtn.dataset.code || '');
+          state.previewHtmlCode = code;
+          el.previewIframe.srcdoc = code;
+          el.previewModal.classList.remove('hidden');
+          el.previewModal.classList.add('flex');
+          if (window.lucide) window.lucide.createIcons();
+        }
+      });
+
+      // Rename modal
+      el.cancelRenameBtn.addEventListener('click', closeRenameModal);
+      el.renameModal.addEventListener('click', (e) => {
+        if (e.target === el.renameModal) closeRenameModal();
+      });
+      el.confirmRenameBtn.addEventListener('click', () => {
+        const chat = state.chats.find((c) => c.id === state.renamingChatId);
+        const val = el.renameInput.value.trim();
+        if (chat && val) {
+          chat.title = val;
+          saveState();
+          renderChatList();
+          if (window.lucide) window.lucide.createIcons();
+        }
+        closeRenameModal();
+      });
+      el.renameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') el.confirmRenameBtn.click();
+        if (e.key === 'Escape') closeRenameModal();
+      });
+
+      // Image Studio tab handlers (uses Cloudflare Workers AI lightest image model)
+      const CF_ACCOUNT_ID = '1c6a74933c4ca2806d6d2e8697f54945';
+      const CF_API_KEY = 'cfat_M8nwG00UsDL9TzbEEcI7zBdZ6C9Kit6jyEL9jPmDa38c9b98';
+      const CF_IMAGE_MODEL = '@cf/lykon/dreamshaper-8-lcm';
+      const CF_ASPECT_DIMS = {
+        '1:1': { width: 512, height: 512 },
+        '16:9': { width: 768, height: 432 },
+        '9:16': { width: 432, height: 768 },
+        '4:3': { width: 640, height: 480 },
+        '3:4': { width: 480, height: 640 },
+      };
+
+      el.tabChatBtn.addEventListener('click', () => {
+        state.activeTab = 'chat';
+        renderTabs();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      el.tabImagesBtn.addEventListener('click', () => {
+        state.activeTab = 'images';
+        renderTabs();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      el.imgRefUploadBtn.addEventListener('click', () => el.imgRefInput.click());
+      el.imgRefInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          const base64 = dataUrl.split(',')[1] || '';
+          state.imgRefAttachment = { name: file.name, mimeType: file.type || 'image/png', dataUrl, base64 };
+          el.imgRefPreview.src = dataUrl;
+          el.imgRefName.textContent = file.name;
+          el.imgRefStrip.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      el.imgRefClearBtn.addEventListener('click', () => {
+        state.imgRefAttachment = null;
+        el.imgRefStrip.classList.add('hidden');
+        el.imgRefPreview.src = '';
+      });
+
+      el.imgClearGalleryBtn.addEventListener('click', () => {
+        state.generatedImages = [];
+        renderImageGallery();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      async function generateStudioImage() {
+        if (state.isGeneratingImage) return;
+        const prompt = el.imgPromptInput.value.trim();
+        if (!prompt) {
+          showToast('Enter an image prompt first', 'error');
+          return;
+        }
+        el.imgErrorBox.classList.add('hidden');
+        state.isGeneratingImage = true;
+        el.imgGenerateBtn.disabled = true;
+        el.imgGenerateLabel.textContent = 'Generating...';
+        renderImageGallery();
+
+        try {
+          if (state.settings.demoMode) {
+            await new Promise((r) => setTimeout(r, 700));
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 512, 512);
+            grad.addColorStop(0, '#0f766e');
+            grad.addColorStop(1, '#111827');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.fillText('FortGPT Demo Image', 32, 64);
+            ctx.font = '16px Inter, sans-serif';
+            ctx.fillStyle = '#a7f3d0';
+            ctx.fillText(prompt.slice(0, 44), 32, 104);
+            const dataUrl = canvas.toDataURL('image/png');
+            state.generatedImages.unshift({
+              id: uid(),
+              prompt,
+              mimeType: 'image/png',
+              dataUrl,
+              base64: dataUrl.split(',')[1],
+            });
+          } else {
+            const dims = CF_ASPECT_DIMS[el.imgAspectSelect.value] || CF_ASPECT_DIMS['1:1'];
+            const body = {
+              prompt,
+              width: dims.width,
+              height: dims.height,
+            };
+            if (state.imgRefAttachment && state.imgRefAttachment.base64) {
+              body.image_b64 = state.imgRefAttachment.base64;
+              body.strength = 0.7;
+            }
+            const customWorkerUrl = (el.imgWorkerUrlInput.value || '').trim();
+            if (customWorkerUrl && !customWorkerUrl.startsWith('https://')) {
+              throw new Error('Worker URL must start with https://');
+            }
+            const endpoint = customWorkerUrl || `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/${CF_IMAGE_MODEL}`;
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${CF_API_KEY}`,
+              },
+              body: JSON.stringify(body),
+            });
+
+            if (!res.ok) {
+              const errText = await res.text();
+              let msg = `HTTP ${res.status}`;
+              try {
+                const j = JSON.parse(errText);
+                msg = j.errors?.[0]?.message || j.error?.message || msg;
+              } catch (_) {}
+              throw new Error(msg);
+            }
+
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            let dataUrl = '';
+            let base64 = '';
+            let mimeType = 'image/png';
+
+            if (ct.includes('application/json')) {
+              const data = await res.json();
+              base64 = data.result?.image || data.image || '';
+              if (!base64) throw new Error('No image data returned by Cloudflare Workers AI.');
+              dataUrl = `data:${mimeType};base64,${base64}`;
+            } else {
+              const blob = await res.blob();
+              mimeType = blob.type || 'image/png';
+              dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('Failed to read image response'));
+                reader.readAsDataURL(blob);
+              });
+              base64 = dataUrl.split(',')[1] || '';
+            }
+
+            state.generatedImages.unshift({
+              id: uid(),
+              prompt,
+              mimeType,
+              base64,
+              dataUrl,
+            });
+          }
+          renderImageGallery();
+          if (window.lucide) window.lucide.createIcons();
+          showToast('Image generated!', 'success');
+        } catch (err) {
+          el.imgErrorBox.textContent = `Image generation failed: ${err.message}`;
+          el.imgErrorBox.classList.remove('hidden');
+        } finally {
+          state.isGeneratingImage = false;
+          el.imgGenerateBtn.disabled = false;
+          el.imgGenerateLabel.textContent = 'Generate Image';
+          renderImageGallery();
+          if (window.lucide) window.lucide.createIcons();
+        }
+      }
+
+      el.imgGenerateBtn.addEventListener('click', generateStudioImage);
+      el.imgPromptInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          generateStudioImage();
+        }
+      });
+
+      function saveFirstName() {
+        const name = el.firstNameInput.value.trim();
+        if (!name) {
+          showToast('Please enter your first name', 'error');
+          return;
+        }
+        state.settings.userName = name;
+        saveState();
+        el.nameModal.classList.add('hidden');
+        el.nameModal.classList.remove('flex');
+        renderHeader();
+        el.promptInput.focus();
+      }
+
+      el.saveNameBtn.addEventListener('click', saveFirstName);
+      el.firstNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveFirstName();
+      });
+
+      // Initialize
+      loadState();
+      renderAll();
+      if (!state.settings.userName) {
+        el.nameModal.classList.remove('hidden');
+        el.nameModal.classList.add('flex');
+        setTimeout(() => el.firstNameInput.focus(), 50);
+      }
+    })();
+  </script>
+</body>
+</html>
